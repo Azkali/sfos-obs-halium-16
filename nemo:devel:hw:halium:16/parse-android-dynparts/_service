@@ -1,0 +1,9 @@
+<services>
+  <service name="tar_git">
+  <param name="url">https://github.com/mlehtima/parse-android-dynparts.git</param>
+  <param name="branch">master</param>
+  <param name="revision">HEAD</param>
+  <param name="token" />
+  <param name="debian"/> 
+  <param name="dumb"/>
+</service></services>

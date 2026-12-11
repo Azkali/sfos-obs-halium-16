@@ -1,0 +1,10 @@
+<services>
+ <service name="tar_git">
+  <param name="url">https://github.com/Azkali/android-headers.git</param>
+  <param name="branch">halium-16.0</param>
+  <param name="revision"></param>
+  <param name="token"/>
+  <param name="debian">N</param>
+  <param name="dumb">N</param>
+ </service>
+</services>

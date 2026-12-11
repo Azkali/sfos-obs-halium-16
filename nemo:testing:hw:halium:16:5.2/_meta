@@ -1,0 +1,11 @@
+<project name="nemo:testing:hw:halium:16:5.2">
+  <title></title>
+  <description></description>
+  <person userid="piggz" role="maintainer" />
+  <repository name="sailfishos_5.2_aarch64">
+    <path project="nemo:testing:hw:common" repository="sailfishos_5.2_aarch64" />
+    <path project="sailfishos:5.2" repository="latest_aarch64" />
+    <path project="sailfishos:5.2:hw-common" repository="latest_aarch64" />
+    <arch>aarch64</arch>
+  </repository>
+</project>

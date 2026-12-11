@@ -1,0 +1,9 @@
+<services>
+  <service name="tar_git">
+  <param name="url">https://github.com/mer-hybris/pulseaudio-modules-droid</param>
+  <param name="branch">master</param>
+  <param name="revision">14.2.109</param>
+  <param name="token"/>
+  <param name="debian"/>
+  <param name="dumb"/>
+</service></services>

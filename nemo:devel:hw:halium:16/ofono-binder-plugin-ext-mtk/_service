@@ -1,0 +1,7 @@
+<services>
+<service name="tar_git">
+  <param name="url">https://gitlab.com/ubports/development/core/hybris-support/ofono-binder-plugin-ext-mtk</param>
+  <param name="branch">main</param>
+  <param name="revision"></param>
+</service>
+</services>

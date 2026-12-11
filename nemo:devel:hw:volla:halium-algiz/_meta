@@ -1,0 +1,12 @@
+<project name="nemo:devel:hw:volla:halium-algiz">
+  <title>Volla Quintus</title>
+  <description></description>
+  <person userid="piggz" role="maintainer" />
+  <repository name="sailfish_latest_aarch64">
+    <path project="nemo:devel:hw:halium:16" repository="sailfish_latest_aarch64" />
+    <path project="nemo:devel:hw:common" repository="sailfish_latest_aarch64" />
+    <path project="sailfishos:5.2" repository="latest_aarch64" />
+    <path project="sailfishos:5.2:hw-common" repository="latest_aarch64" />
+    <arch>aarch64</arch>
+  </repository>
+</project>

@@ -1,0 +1,7 @@
+<services>
+  <service name="tar_git">
+    <param name="url">https://github.com/HelloVolla/community-adaptation</param>
+    <param name="branch">halium</param>
+    <param name="revision"></param>
+  </service>
+</services>

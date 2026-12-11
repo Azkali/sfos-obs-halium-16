@@ -1,0 +1,205 @@
+# nemo:devel:hw:halium:16 for build.sailfishos.org
+
+This is the OBS project tree for a Halium 16 adaptation-common project on build.sailfishos.org,
+built the same way as `nemo:devel:hw:halium:14`. It also has a testing snapshot definition and the
+later changes for the Volla Quintus (algiz) device project. Nothing here exists on OBS yet. piggz
+creates it with `osc` using the commands below.
+
+The first user is algiz on VollaOS 16 (Android 16 vendor, GKI android15-6.6). Any A15/A16 vendor
+that needs ELF TLS in libhybris can use it too.
+
+## Layout
+
+```
+nemo:devel:hw:halium:16/                  the new project
+  _meta  _config                          copied from :14, with the name and %haliumRelease 16 changed
+  <20 packages>/_service                  byte-identical to :14
+  android-headers/_service                Azkali/android-headers halium-16.0 (see below)
+  libhybris/                              spec + 4 PR 622 patches + pristine 0.0.5.58 tarball
+  halium-android-rootfs/                  spec + update-rootfs.sh (the image is fetched, not committed)
+nemo:testing:hw:halium:16:5.2/            testing snapshot of the above
+  _meta  _config                          as nemo:testing:hw:halium:13:5.2, renamed
+  community-adaptation-testing/_service   as in :13:5.2
+nemo:devel:hw:volla:halium-algiz/         LAST STEP ONLY, see step 5
+  _meta                                   path nemo:devel:hw:halium:13 -> :16
+  droid-config-halium-algiz/_service      branch devel (the same file OBS has today)
+  kernel-adaptation-halium-algiz/_service placeholder, not committed yet
+  droid-hal-vendor-halium-algiz/          spec Version 16.0.0, vendor.img.gz still to be made
+nemo:testing:hw:volla:halium-algiz:5.2/
+  _meta                                   path nemo:testing:hw:halium:13:5.2 -> :16:5.2
+validate.sh                               offline checks: xmllint, rpmspec, git ls-remote
+```
+
+## How the existing projects are set up (public OBS API, 2026-12-11)
+
+- `nemo:devel:hw:halium:13` and `:14` have one repository, `sailfish_latest_aarch64`.
+  :14 builds on `nemo:devel:hw:common`, `sailfishos:latest` and `sailfishos:latest:hw-common`.
+  The maintainers are mal and piggz, and :16 keeps them.
+- `_config` is the libhybris `Prefer:` lines plus `%haliumRelease`.
+- No package uses `_link`/`_aggregate`. Each package is its own `tar_git` `_service`, unpinned, and
+  halium-android-rootfs is a spec plus an uploaded `android-rootfs.img.xz`.
+- Testing snapshots are separate projects named `nemo:testing:hw:<prj>:<MAJ.MIN>`, for example
+  `nemo:testing:hw:halium:13:5.0` and `:5.2`, and the kickstarts use `@RELEASEMAJMIN@`. Each has one repository,
+  `sailfishos_<MAJ.MIN>_aarch64`, on `nemo:testing:hw:common`, `sailfishos:<MAJ.MIN>` and
+  `sailfishos:<MAJ.MIN>:hw-common`. piggz is the only maintainer. `_config` is the same as devel.
+  Packages arrive by `osc copypac` from devel, and the history says
+  "osc copypac from project:nemo:devel:hw:halium:13 package:libhybris revision:17". The
+  `community-adaptation-devel` package becomes `community-adaptation-testing` (same repo and branch).
+  Device testing projects follow the same pattern, for example `nemo:testing:hw:volla:halium-algiz:5.2`
+  on `nemo:testing:hw:halium:13:5.2`.
+- Device projects don't build the kernel. `droid-hal-halium-<dev>` uploads a ready-made
+  `kernel-adaptation-*.rpm`. The vendor image is a spec plus an uploaded `vendor.img.gz`.
+- The sailfishos:5.2 prjconf sets `Release: 1.<CI_CNT>.<B_CNT>.bso`, so OBS ignores spec Release tags.
+
+## Packages
+
+| Package | State | Source |
+|---|---|---|
+| community-adaptation-devel, droid-config-halium, libgbinder-radio, libsfosdevenc, mce-plugin-libhybris, ngfd-plugin-droid-vibrator, ofono-binder-plugin, ofono-binder-plugin-ext-mtk, parse-android-dynparts, pulseaudio-modules-droid, pulseaudio-modules-droid-hidl, qt5-qpa-hwcomposer-plugin, sailfish-device-encryption-community (+generator, service, settings, wizard), sailfish-fpd-community, systemd-ask-password-gui, tls-padding | copy of :14 | same `_service` |
+| android-headers | new source | github.com/Azkali/android-headers `halium-16.0` |
+| libhybris | changed | 0.0.5.58 + libhybris/libhybris PR 622 |
+| halium-android-rootfs | changed | UBports CI `generic_arm64/halium-16.0`, refreshed with update-rootfs.sh |
+
+### android-headers
+This is Halium/android-headers `halium-16.0` (217a38e) with an added `rpm/android-headers.spec`. The spec is
+a copy of the NotKit spec that :13/:14 build (df71a52), with the same name and `Provides: droid-hal-devel`,
+headers in `/usr/include/android`, `android-headers.pc` (`-I/usr/include/android`) and
+`/usr/include/droid-devel/hw-release.vars`. Consumers build without changes.
+The content of that branch is NotKit's API 30 header set unchanged, plus the NDK `camera/` and `media/`
+headers (`android-version.h` still says 11.0). It is a superset, not Android 16 headers.
+The repo lives in the user's namespace for now. piggz may move it to a community org and update the URL.
+
+### libhybris: two ways to ship it
+- **A. In this tree (default, verified).** `libhybris-0.0.5.58.tar.bz2` is what `tar_git` makes from
+  mer-hybris/libhybris tag 0.0.5.58 (2b39e63, submodule 02f9f62), unchanged. `libhybris.spec` adds
+  `Patch0-3` (PR 622, head e958253) and `%autosetup -p1`.
+- **B. Git, through `tar_git` as for every other package.** Replace the three source files with:
+  ```xml
+  <services>
+   <service name="tar_git">
+    <param name="url">https://github.com/Azkali/libhybris-packaging.git</param>
+    <param name="branch">sfos-0.0.5.58-tls</param>
+    <param name="revision"></param>
+    <param name="token"/>
+    <param name="debian">N</param>
+    <param name="dumb">N</param>
+   </service>
+  </services>
+  ```
+  Azkali/libhybris-packaging is the mer-hybris packaging repo at 0.0.5.58 plus 2 commits (spec Version/Release,
+  submodule moved). Its submodule points at Azkali/libhybris `sfos-0.0.5.58-tls`, which is 02f9f62 plus
+  the 4 PR 622 commits (f371dc2).
+
+Both give the same tree. Once PR 622 lands in mer-hybris, go back to the :14 `_service` with a new tag.
+At runtime libhybris needs `GLIBC_TUNABLES=glibc.rtld.optional_static_tls=4096`, which
+droid-config-halium-algiz sets.
+
+### halium-android-rootfs
+`update-rootfs.sh` fetches the latest successful build of the UBports CI job
+`generic_arm64/halium-16.0`. It takes `system/var/lib/lxc/android/android-rootfs.img`, xz-compresses it,
+writes `VERSION` (CI build, build.prop fingerprint, sha256s) and adds a spec `%changelog` entry. If
+`VERSION` already names that build it exits without changes, so a cron job can run it.
+UBT's `deviceinfo_halium_version=15` uses this same job (halium-generic-adaptation-build-tools,
+`prepare-fake-ota.sh`: `15|16)`). Build 160 is
+`halium/lineage_halium_arm64/halium_arm64:16/BP4A.251205.006/158`, SDK 36. It ships droidmedia and the
+VNDK v34 apex, and its libc++ exports `__libcpp_verbose_abort`, which libGLES_meow.so needs and the Halium 14 system lacks.
+The :14 image is `lineage_halium_arm64:14/.../582`, matching the daily `halium-14.0` CI build number,
+so :14 most likely uses the same source.
+
+## Commands for piggz
+
+`$T` is this directory. `osc` points at `https://build.sailfishos.org`.
+
+```sh
+# 1. devel project
+osc meta prj     nemo:devel:hw:halium:16 -F $T/nemo:devel:hw:halium:16/_meta
+osc meta prjconf nemo:devel:hw:halium:16 -F $T/nemo:devel:hw:halium:16/_config
+
+# 2. unchanged packages, server-side copy from :14
+for p in community-adaptation-devel droid-config-halium libgbinder-radio libsfosdevenc \
+  mce-plugin-libhybris ngfd-plugin-droid-vibrator ofono-binder-plugin ofono-binder-plugin-ext-mtk \
+  parse-android-dynparts pulseaudio-modules-droid pulseaudio-modules-droid-hidl \
+  qt5-qpa-hwcomposer-plugin sailfish-device-encryption-community \
+  sailfish-device-encryption-community-generator sailfish-device-encryption-community-service \
+  sailfish-device-encryption-community-settings sailfish-device-encryption-community-wizard \
+  sailfish-fpd-community systemd-ask-password-gui tls-padding; do
+  osc copypac nemo:devel:hw:halium:14 $p nemo:devel:hw:halium:16
+done
+
+# 3. new/changed packages
+mkdir -p ~/obs && cd ~/obs && osc co nemo:devel:hw:halium:16 && cd nemo:devel:hw:halium:16
+for p in android-headers libhybris halium-android-rootfs; do osc mkpac $p; done
+cp $T/nemo:devel:hw:halium:16/android-headers/* android-headers/
+cp $T/nemo:devel:hw:halium:16/libhybris/* libhybris/
+cp $T/nemo:devel:hw:halium:16/halium-android-rootfs/*.spec halium-android-rootfs/
+$T/nemo:devel:hw:halium:16/halium-android-rootfs/update-rootfs.sh halium-android-rootfs   # image + VERSION
+for p in android-headers libhybris halium-android-rootfs; do (cd $p && osc add *); done
+osc ci -m "halium 16: android-headers, libhybris with ELF TLS (PR 622), Halium 16 GSI rootfs"
+
+# later rootfs refreshes, from the checkout:
+#   $T/nemo:devel:hw:halium:16/halium-android-rootfs/update-rootfs.sh halium-android-rootfs && osc ci halium-android-rootfs
+
+# 4. testing snapshot for 5.2 (repeat for later releases with the new MAJ.MIN)
+osc meta prj     nemo:testing:hw:halium:16:5.2 -F $T/nemo:testing:hw:halium:16:5.2/_meta
+osc meta prjconf nemo:testing:hw:halium:16:5.2 -F $T/nemo:testing:hw:halium:16:5.2/_config
+for p in $(osc ls nemo:devel:hw:halium:16 | grep -vx community-adaptation-devel); do
+  osc copypac nemo:devel:hw:halium:16 $p nemo:testing:hw:halium:16:5.2
+done
+cd ~/obs && osc co nemo:testing:hw:halium:16:5.2 && cd nemo:testing:hw:halium:16:5.2
+osc mkpac community-adaptation-testing
+cp $T/nemo:testing:hw:halium:16:5.2/community-adaptation-testing/_service community-adaptation-testing/
+(cd community-adaptation-testing && osc add _service && osc ci -m "community-adaptation-testing")
+```
+
+### 5. Last step: algiz device projects
+
+Do this only after the algiz `halium-16.0` work is merged to droid-config-halium-algiz `devel` and
+the port is done. Until then nothing changes in `nemo:devel:hw:volla:halium-algiz` or its testing
+project, and algiz devel users stay on :13.
+
+```sh
+osc meta prj nemo:devel:hw:volla:halium-algiz -F $T/nemo:devel:hw:volla:halium-algiz/_meta
+osc service remoterun nemo:devel:hw:volla:halium-algiz droid-config-halium-algiz   # devel, unchanged _service
+# droid-hal-vendor-halium-algiz: commit the 16.0.0 spec with a VollaOS 16 vendor.img.gz (open item 1)
+# droid-hal-halium-algiz: upload the 6.6 kernel-adaptation RPM, until the kernel builds on OBS
+osc meta prj nemo:testing:hw:volla:halium-algiz:5.2 -F $T/nemo:testing:hw:volla:halium-algiz:5.2/_meta
+for p in $(osc ls nemo:devel:hw:volla:halium-algiz); do
+  osc copypac nemo:devel:hw:volla:halium-algiz $p nemo:testing:hw:volla:halium-algiz:5.2
+done
+```
+
+The kernel: `kernel-adaptation-halium-algiz/_service` is a placeholder. Building GKI and the
+external device modules on OBS depends on the kernel-adaptation-simplified work in
+github.com/Azkali/kernel-adaptation-simplified. The branch and status are in that repo's README.
+Until it lands, keep uploading the RPM through droid-hal-halium-algiz, as today. The
+HelloVolla `halium-16.0` branch the placeholder names exists now (1da9055), but its spec is still 4.19.
+
+## What was verified
+
+- `validate.sh` checks every `_meta`/`_service`/`_constraints` with `xmllint` and every spec with `rpmspec -P`,
+  and resolves every `_service` with `git ls-remote`. `Azkali/android-headers` and the algiz
+  kernel placeholder only resolve once those are pushed.
+- libhybris option A: `rpmbuild -bp` on the host and in `coderus/sailfishos-platform-sdk:5.0.0.43`
+  applies the 4 patches with fuzz 0. The tree matches f371dc2 file for file (782 files). This is
+  the code that runs on the phone.
+- android-headers + libhybris: built in the SDK image (target SailfishOS-5.0.0.43-aarch64) with no
+  halium repo, so `droid-hal-devel` can only come from the new android-headers RPM. android-headers
+  built, and libhybris (option B tree, f371dc2) then built all 26 RPMs against it in a fresh snapshot,
+  with no new compiler warnings compared to the halium:14 headers build. The new RPM's payload
+  matches the OBS halium:14 android-headers RPM file for file, apart from the added `camera/` (9) and
+  `media/` (11) entries. The one difference is the `.pc` Version, which tar_git rewrites on OBS
+  the same way it does for :14.
+- update-rootfs.sh: run end to end on 2026-12-11. It fetched CI build 160 and wrote VERSION and the changelog.
+  A second run was a no-op, and `rpmbuild -bb` of the spec produces `/var/lib/lxc/android/android-rootfs.img`.
+
+## Still open
+
+1. **Vendor images.** droid-hal-vendor-halium-algiz needs the VollaOS 16 `vendor_a.img`
+   (volla-16.0-20261124, 831 MB). Run `gzip -9 -c vendor_a.img > vendor.img.gz` and upload it with the 16.0.0 spec.
+   The vendor_dlkm, odm_dlkm and system_dlkm images are not packaged anywhere yet.
+2. **Audio.** The A16 vendor is AIDL-only for audio. :14 carries only pulseaudio-modules-droid(-hidl),
+   and no AIDL variant was found on mer-hybris.
+3. **gbinder ApiLevel.** On the Halium 16 system, recheck the level in droid-config-halium-algiz.
+   UBT uses 36, and dc 4809047 set 34 for the Halium 14 servicemanager. In the same repo, the devel kickstart
+   still points at `nemo:devel:hw:halium:14` and the testing kickstart at `nemo:testing:hw:halium:14:@RELEASEMAJMIN@`.
+   Both need to move to :16 before step 5.

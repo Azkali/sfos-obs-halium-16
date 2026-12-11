@@ -1,0 +1,10 @@
+<services>
+<service name="tar_git">
+  <param name="url">https://github.com/sailfishos-open/sailfish-device-encryption-community-generator.git</param>
+  <param name="branch">1.0.0</param>
+  <param name="revision"></param>
+  <param name="token"/>
+  <param name="debian">N</param>
+  <param name="dumb">N</param>
+</service>
+</services>
