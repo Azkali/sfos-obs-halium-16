@@ -97,7 +97,7 @@ droid-config-halium-algiz sets.
 ### halium-android-rootfs
 `update-rootfs.sh` fetches the latest successful build of the UBports CI job
 `generic_arm64/halium-16.0`. It takes `system/var/lib/lxc/android/android-rootfs.img`, xz-compresses it,
-writes `VERSION` (CI build, build.prop fingerprint, sha256s) and adds a spec `%changelog` entry. If
+writes `VERSION` (CI build, build.prop fingerprint, whether libbiometry_fp_api.so is present, sha256s) and adds a spec `%changelog` entry. If
 `VERSION` already names that build it exits without changes, so a cron job can run it.
 UBT's `deviceinfo_halium_version=15` uses this same job (halium-generic-adaptation-build-tools,
 `prepare-fake-ota.sh`: `15|16)`). Build 160 is
@@ -105,6 +105,29 @@ UBT's `deviceinfo_halium_version=15` uses this same job (halium-generic-adaptati
 VNDK v34 apex, and its libc++ exports `__libcpp_verbose_abort`, which libGLES_meow.so needs and the Halium 14 system lacks.
 The :14 image is `lineage_halium_arm64:14/.../582`, matching the daily `halium-14.0` CI build number,
 so :14 most likely uses the same source.
+
+#### Fingerprint (droid-biometry-fp)
+sailfish-fpd-community `Requires: droid-biometry-fp`. On halium:13/:14 the rootfs package
+provides it because the GSI contains `/system/lib64/libbiometry_fp_api.so` (and lib/). The GSI also
+has the fingerprint@2.1/2.2/2.3 HIDL libraries it links against. That library is not from
+sailfish-fpd-community's own `android/hybris` copy. It is built by UBports biometryd
+(`gitlab.com/ubports/development/core/biometryd`, `android/hybris/Android.mk`), which the Halium manifest
+pulls in: `Halium/android` `snippets/halium.xml` on halium-14.0 has
+`<project path="vendor/halium/biometryd" name="ubports/development/core/biometryd" revision="main" remote="gitlab" />`,
+and `Halium/android_vendor_halium_config` `halium.mk` adds `libbiometry_fp_api` to PRODUCT_PACKAGES.
+On halium-16.0, `halium.mk` still lists it, but commit 7f42ec4 ("snippets/halium: point branches
+to halium-16.0") commented the biometryd project out. So GSI build 160 has neither the library nor the
+fingerprint HIDL libraries, and the 16.0 spec no longer claims `droid-biometry-fp`.
+
+The fix belongs in Halium. Uncomment that line in `Halium/android` halium-16.0, check that
+libbiometry_fp_api builds against Android 16 (it needs libhidlbase/libhidltransport, which the GSI still
+has, and fingerprint@2.1-2.3), and let the daily CI produce the next image. When `update-rootfs.sh`
+records `biometry_fp=yes` in VERSION, put the `Provides:` line back. A separate package that reuses the
+:14 binary is not used here. It was built against Android 14 system libraries and would also have to
+carry the three fingerprint HIDL libraries. The algiz VollaOS 16 vendor still serves HIDL
+`android.hardware.biometrics.fingerprint@2.3`, so the HIDL client fits this device once it is built.
+Until then, any device pattern that `Requires: sailfish-fpd-community` (algiz halium-16.0 does) will not
+resolve against :16. Drop that requirement from the pattern for now.
 
 ## Commands for piggz
 
@@ -199,7 +222,9 @@ HelloVolla `halium-16.0` branch the placeholder names exists now (1da9055), but 
    The vendor_dlkm, odm_dlkm and system_dlkm images are not packaged anywhere yet.
 2. **Audio.** The A16 vendor is AIDL-only for audio. :14 carries only pulseaudio-modules-droid(-hidl),
    and no AIDL variant was found on mer-hybris.
-3. **gbinder ApiLevel.** On the Halium 16 system, recheck the level in droid-config-halium-algiz.
+3. **Fingerprint.** Halium must re-enable biometryd in the halium-16.0 manifest (see "Fingerprint" above),
+   and then the 16.0 rootfs spec can provide `droid-biometry-fp` again.
+4. **gbinder ApiLevel.** On the Halium 16 system, recheck the level in droid-config-halium-algiz.
    UBT uses 36, and dc 4809047 set 34 for the Halium 14 servicemanager. In the same repo, the devel kickstart
    still points at `nemo:devel:hw:halium:14` and the testing kickstart at `nemo:testing:hw:halium:14:@RELEASEMAJMIN@`.
    Both need to move to :16 before step 5.

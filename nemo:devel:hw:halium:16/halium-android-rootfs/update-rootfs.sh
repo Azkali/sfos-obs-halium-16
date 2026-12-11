@@ -56,6 +56,14 @@ fingerprint=$(debugfs -R 'cat /system/build.prop' "$img" 2>/dev/null |
               sed -n 's/^ro.system.build.fingerprint=//p')
 [ -n "$fingerprint" ] || { echo "no fingerprint in /system/build.prop, refusing" >&2; exit 1; }
 
+# sailfish-fpd-community needs the biometryd hybris library (droid-biometry-fp)
+if debugfs -R stat /system/lib64/libbiometry_fp_api.so "$img" 2>/dev/null | grep -q ^Inode:; then
+    biometry_fp=yes
+else
+    biometry_fp=no
+    echo "note: no libbiometry_fp_api.so in this image, keep droid-biometry-fp out of the spec" >&2
+fi
+
 xz -T0 -6 -c "$img" > "$work/android-rootfs.img.xz"
 mv "$work/android-rootfs.img.xz" "$out/android-rootfs.img.xz"
 xz_sha=$(sha256sum "$out/android-rootfs.img.xz" | cut -d' ' -f1)
@@ -64,6 +72,7 @@ cat > "$out/VERSION" <<EOF
 ci_job=generic_arm64/halium-16.0
 ci_build=$build
 fingerprint=$fingerprint
+biometry_fp=$biometry_fp
 artifact_sha256=$tar_sha
 image_sha256=$img_sha
 xz_sha256=$xz_sha
