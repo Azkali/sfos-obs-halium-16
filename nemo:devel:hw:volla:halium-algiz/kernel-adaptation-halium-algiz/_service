@@ -1,6 +1,6 @@
 <services>
 <service name="tar_git">
-  <param name="url">https://github.com/HelloVolla/kernel-adaptation-halium-algiz.git</param>
+  <param name="url">https://github.com/Azkali/kernel-adaptation-halium-algiz.git</param>
   <param name="branch">halium-16.0</param>
   <param name="revision"></param>
   <param name="token"/>

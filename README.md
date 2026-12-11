@@ -23,7 +23,7 @@ nemo:testing:hw:halium:16:5.2/            testing snapshot of the above
 nemo:devel:hw:volla:halium-algiz/         LAST STEP ONLY, see step 5
   _meta                                   path nemo:devel:hw:halium:13 -> :16
   droid-config-halium-algiz/_service      branch devel (the same file OBS has today)
-  kernel-adaptation-halium-algiz/_service placeholder, not committed yet
+  kernel-adaptation-halium-algiz/         _service + _constraints, GKI 6.6 with device modules
   droid-hal-vendor-halium-algiz/          spec Version 16.0.0, vendor.img.gz still to be made
 nemo:testing:hw:volla:halium-algiz:5.2/
   _meta                                   path nemo:testing:hw:halium:13:5.2 -> :16:5.2
@@ -191,11 +191,18 @@ for p in $(osc ls nemo:devel:hw:volla:halium-algiz); do
 done
 ```
 
-The kernel: `kernel-adaptation-halium-algiz/_service` is a placeholder. Building GKI and the
-external device modules on OBS depends on the kernel-adaptation-simplified work in
-github.com/Azkali/kernel-adaptation-simplified. The branch and status are in that repo's README.
-Until it lands, keep uploading the RPM through droid-hal-halium-algiz, as today. The
-HelloVolla `halium-16.0` branch the placeholder names exists now (1da9055), but its spec is still 4.19.
+The kernel: `kernel-adaptation-halium-algiz/_service` builds GKI android15-6.6 and the mt6877
+device modules from github.com/Azkali/kernel-adaptation-halium-algiz, branch `halium-16.0`. It
+uses the `gki-external-modules` branch of github.com/Azkali/kernel-adaptation-simplified as a
+submodule (see "External modules" in that README). Once that branch is merged into
+HelloVolla/kernel-adaptation-simplified, drop the top commit of the algiz branch and point the
+`_service` back at HelloVolla.
+
+- Built offline in the SailfishOS 5.0.0.43 aarch64 target: 22 min on 10 native cores, 10 GB disk,
+  15 GB peak memory, hence the `_constraints`. Under qemu it would take hours.
+- 443 of the 447 modules of the UBT build. `fpsgo`, `cpuqos_ext`, `eas_ext` and `mtk_em` need lld.
+- Not run on OBS and not booted yet. Until it is, keep uploading the RPM through
+  droid-hal-halium-algiz, as today.
 
 ## What was verified
 
