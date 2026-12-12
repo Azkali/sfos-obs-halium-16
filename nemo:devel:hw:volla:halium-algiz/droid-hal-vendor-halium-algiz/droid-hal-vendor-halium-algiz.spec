@@ -25,3 +25,6 @@ gunzip %{buildroot}/var/lib/lxc/android/vendor.img.gz
 /var/lib/lxc/android/vendor.img
 
 %changelog
+* Sat Dec 12 2026 Azkali Manad <a.ffcc7@gmail.com> - 16.0.0
+- vendor_a from volla-16.0-20261124-stable-SPFLASH-algiz.zip super.img
+  (vendor.img sha256 646df3071adac9d3fb5336192db1aaa88f371d71aca984cac35e19fe48637adb)

@@ -24,7 +24,7 @@ nemo:devel:hw:volla:halium-algiz/         LAST STEP ONLY, see step 5
   _meta                                   path nemo:devel:hw:halium:13 -> :16
   droid-config-halium-algiz/_service      branch devel (the same file OBS has today)
   kernel-adaptation-halium-algiz/         _service + _constraints, GKI 6.6 with device modules
-  droid-hal-vendor-halium-algiz/          spec Version 16.0.0, vendor.img.gz still to be made
+  droid-hal-vendor-halium-algiz/          spec Version 16.0.0 + _constraints; vendor.img.gz is not in git (see below)
   ofono-binder-plugin-ext-mtk/_service    Azkali fork, branch sfos-halium-16.0 (VoLTE fixes, see below)
 nemo:testing:hw:volla:halium-algiz:5.2/
   _meta                                   path nemo:testing:hw:halium:13:5.2 -> :16:5.2
@@ -184,7 +184,13 @@ project, and algiz devel users stay on :13.
 ```sh
 osc meta prj nemo:devel:hw:volla:halium-algiz -F $T/nemo:devel:hw:volla:halium-algiz/_meta
 osc service remoterun nemo:devel:hw:volla:halium-algiz droid-config-halium-algiz   # devel, unchanged _service
-# droid-hal-vendor-halium-algiz: commit the 16.0.0 spec with a VollaOS 16 vendor.img.gz (open item 1)
+# droid-hal-vendor-halium-algiz: 16.0.0 spec + VollaOS 16 vendor.img.gz (handed over by the user)
+cd ~/obs && osc co nemo:devel:hw:volla:halium-algiz droid-hal-vendor-halium-algiz
+cd nemo:devel:hw:volla:halium-algiz/droid-hal-vendor-halium-algiz
+cp $T/nemo:devel:hw:volla:halium-algiz/droid-hal-vendor-halium-algiz/droid-hal-vendor-halium-algiz.spec .
+cp /path/to/vendor.img.gz vendor.img.gz
+echo "2429822bd894a7e4d742bc06afec7f7b8c3e1dc9a8462ba4ff022cedaed60e0b  vendor.img.gz" | sha256sum -c
+osc ci -m "VollaOS 16 (20261124) vendor image, version 16.0.0"
 # droid-hal-halium-algiz: upload the 6.6 kernel-adaptation RPM, until the kernel builds on OBS
 osc meta prj nemo:testing:hw:volla:halium-algiz:5.2 -F $T/nemo:testing:hw:volla:halium-algiz:5.2/_meta
 for p in $(osc ls nemo:devel:hw:volla:halium-algiz); do
@@ -212,6 +218,26 @@ answer/hangup once verified). The branch name keeps the tar_git version
 (`1.0.0+sfos.halium.16.0.<date>.<sha>`) above the common package (`1.0.0+main...`), so zypper
 keeps ours when both repos are enabled. Drop the package once UBports `main` has the same fixes.
 
+### droid-hal-vendor-halium-algiz: the VollaOS 16 vendor image
+
+Same layout as the package on OBS today (and ansuz, vidofnir): the spec plus an uploaded
+`vendor.img.gz` and the same `_constraints`. Only the image and the spec Version change
+(1.0.0 -> 16.0.0). The image is too big for git. It is kept on azkali.volla in
+`~/claude-builds/algiz-sfos/obs-upload/` with a `MANIFEST` and `SHA256SUMS`, and the user hands it over.
+
+| | |
+|---|---|
+| Source | `volla-16.0-20261124-stable-SPFLASH-algiz.zip` (3012422170 B, sha256 `f6668a76e5d5ca7a0e539cf500c417ec315fad473d0ff834f8a7f9068a1d42c4`) |
+| | member `super.img`, sparse (sha256 `0f797ba1ec09d22585d02bb7a7bdaa387d252b5ef6216299c52fb94c61d74249`) |
+| Partition | `vendor_a` of `mediatek_dynamic_partitions_a` (every `_b` partition is empty), ext4, 831320064 B |
+| `vendor.img` | sha256 `646df3071adac9d3fb5336192db1aaa88f371d71aca984cac35e19fe48637adb`, the same image test image v2 uses |
+| `vendor.img.gz` | `gzip -9 -n`, 411590306 B, sha256 `2429822bd894a7e4d742bc06afec7f7b8c3e1dc9a8462ba4ff022cedaed60e0b`, md5 `4bcf829ff23b5b2efa8067442fa35354` |
+| Vendor fingerprint | `Volla/algiz/algiz:15/AP3A.240905.015.A2/1:user/test-keys` (VollaOS 16 ships this A15-tagged vendor; the dlkm partitions say `algiz:16/BP4A.251205.006/41-volla-16.0`) |
+
+The image is the byte range of the `vendor_a` LP extents in the unsparsed super, checked against
+a fresh `unzip` + `simg2img` of the zip (`obs-upload/tools/lpcheck.py`). The dlkm images are next
+to it in `obs-upload/optional-dlkm/`, but no spec uses them (see "dlkm partitions").
+
 ## What was verified
 
 - `validate.sh` checks every `_meta`/`_service`/`_constraints` with `xmllint` and every spec with `rpmspec -P`,
@@ -229,12 +255,15 @@ keeps ours when both repos are enabled. Drop the package once UBports `main` has
   the same way it does for :14.
 - update-rootfs.sh: run end to end on 2026-12-11. It fetched CI build 160 and wrote VERSION and the changelog.
   A second run was a no-op, and `rpmbuild -bb` of the spec produces `/var/lib/lxc/android/android-rootfs.img`.
+- droid-hal-vendor-halium-algiz: `rpmbuild -bb` of the 16.0.0 spec with the vendor.img.gz above, in the
+  SailfishOS 5.0.0.43 aarch64 target (native docker, `--network none`), gives
+  `droid-hal-vendor-img-halium-algiz-16.0.0-0.noarch.rpm` (231 MB, zstd). Its
+  `/var/lib/lxc/android/vendor.img` has the vendor_a sha256.
 
 ## Still open
 
-1. **Vendor images.** droid-hal-vendor-halium-algiz needs the VollaOS 16 `vendor_a.img`
-   (volla-16.0-20261124, 831 MB). Run `gzip -9 -c vendor_a.img > vendor.img.gz` and upload it with the 16.0.0 spec.
-   The vendor_dlkm, odm_dlkm and system_dlkm images are not packaged anywhere yet.
+1. **Vendor image upload.** vendor.img.gz is made and the spec builds (see "droid-hal-vendor-halium-algiz").
+   It still has to be handed to piggz and committed in step 5.
 2. **Audio.** The A16 vendor is AIDL-only for audio. :14 carries only pulseaudio-modules-droid(-hidl),
    and no AIDL variant was found on mer-hybris.
 3. **Fingerprint.** Halium must re-enable biometryd in the halium-16.0 manifest (see "Fingerprint" above),
