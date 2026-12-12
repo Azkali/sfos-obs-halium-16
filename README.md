@@ -163,17 +163,26 @@ osc ci -m "halium 16: android-headers, libhybris with ELF TLS (PR 622), Halium 1
 # later rootfs refreshes, from the checkout:
 #   $T/nemo:devel:hw:halium:16/halium-android-rootfs/update-rootfs.sh halium-android-rootfs && osc ci halium-android-rootfs
 
-# 4. testing snapshot for 5.2 (repeat for later releases with the new MAJ.MIN)
-osc meta prj     nemo:testing:hw:halium:16:5.2 -F $T/nemo:testing:hw:halium:16:5.2/_meta
-osc meta prjconf nemo:testing:hw:halium:16:5.2 -F $T/nemo:testing:hw:halium:16:5.2/_config
-for p in $(osc ls nemo:devel:hw:halium:16 | grep -vx community-adaptation-devel); do
-  osc copypac nemo:devel:hw:halium:16 $p nemo:testing:hw:halium:16:5.2
-done
-cd ~/obs && osc co nemo:testing:hw:halium:16:5.2 && cd nemo:testing:hw:halium:16:5.2
+# 4. testing snapshot for 5.2, once :16 builds (repeat for later releases with the new MAJ.MIN)
+TP=nemo:testing:hw:halium:16:5.2
+osc meta prj     $TP -F $T/$TP/_meta
+osc meta prjconf $TP -F $T/$TP/_config
+# community-adaptation-testing first, while the checkout is still empty (no rootfs image download)
+cd ~/obs && osc co $TP && cd $TP
 osc mkpac community-adaptation-testing
-cp $T/nemo:testing:hw:halium:16:5.2/community-adaptation-testing/_service community-adaptation-testing/
+cp $T/$TP/community-adaptation-testing/_service community-adaptation-testing/
 (cd community-adaptation-testing && osc add _service && osc ci -m "community-adaptation-testing")
+# everything else from devel, as for :13:5.2
+for p in $(osc ls nemo:devel:hw:halium:16 | grep -vx community-adaptation-devel); do
+  osc copypac nemo:devel:hw:halium:16 $p $TP
+done
+osc ls $TP | wc -l    # 24: the 23 devel packages without community-adaptation-devel, plus -testing
 ```
+
+Unlike :13:5.2, which has neither, this snapshot carries `libgbinder-radio` and `ofono-binder-plugin`,
+because :14 and :16 build them. They build against sailfishos:5.2 (ofono-binder-plugin 1.1.44 needs
+libgbinder >= 1.1.49, libgbinder-radio >= 1.6.5 and ofono >= 1.29+git8; 5.2.0.22 has 1.1.53, 1.6.6
+and 1.29+git13). They replace the 1.1.28 that 5.2.0.22 ships in adaptation-common.
 
 ### 5. Last step: algiz device projects
 
@@ -181,22 +190,55 @@ Do this only after the algiz `halium-16.0` work is merged to droid-config-halium
 the port is done. Until then nothing changes in `nemo:devel:hw:volla:halium-algiz` or its testing
 project, and algiz devel users stay on :13.
 
+Before that, droid-config-halium-algiz needs both kickstarts on :16 (see "Still open" 4).
+
 ```sh
-osc meta prj nemo:devel:hw:volla:halium-algiz -F $T/nemo:devel:hw:volla:halium-algiz/_meta
-osc service remoterun nemo:devel:hw:volla:halium-algiz droid-config-halium-algiz   # devel, unchanged _service
+# 5a. device devel project. Each package is checked out on its own, so only vendor.img.gz is downloaded.
+P=nemo:devel:hw:volla:halium-algiz
+osc meta prj $P -F $T/$P/_meta
+osc service remoterun $P droid-config-halium-algiz   # devel, unchanged _service
+cd ~/obs
+
+# kernel, built on OBS (new package: _service + _constraints)
+printf '<package name="kernel-adaptation-halium-algiz" project="%s"><title/><description/></package>\n' $P |
+  osc meta pkg $P kernel-adaptation-halium-algiz -F -
+osc co $P kernel-adaptation-halium-algiz
+cp $T/$P/kernel-adaptation-halium-algiz/{_service,_constraints} $P/kernel-adaptation-halium-algiz/
+(cd $P/kernel-adaptation-halium-algiz && osc add _service _constraints && osc ci -m "GKI 6.6 kernel with the mt6877 device modules")
+# the 4.19 kernel RPM uploaded in droid-hal-halium-algiz would publish a second kernel-adaptation-halium-algiz
+osc rdelete $P droid-hal-halium-algiz -m "kernel-adaptation-halium-algiz is built on OBS now"
+
+# ofono-binder-plugin-ext-mtk: the package exists (piggz hangup-hack), switch its _service to the fork
+osc co $P ofono-binder-plugin-ext-mtk
+cp $T/$P/ofono-binder-plugin-ext-mtk/_service $P/ofono-binder-plugin-ext-mtk/
+(cd $P/ofono-binder-plugin-ext-mtk && osc ci -m "ofono-binder-plugin-ext-mtk from the sfos-halium-16.0 fork")
+
 # droid-hal-vendor-halium-algiz: 16.0.0 spec + VollaOS 16 vendor.img.gz (handed over by the user)
-cd ~/obs && osc co nemo:devel:hw:volla:halium-algiz droid-hal-vendor-halium-algiz
-cd nemo:devel:hw:volla:halium-algiz/droid-hal-vendor-halium-algiz
-cp $T/nemo:devel:hw:volla:halium-algiz/droid-hal-vendor-halium-algiz/droid-hal-vendor-halium-algiz.spec .
+osc co $P droid-hal-vendor-halium-algiz
+cd $P/droid-hal-vendor-halium-algiz
+cp $T/$P/droid-hal-vendor-halium-algiz/droid-hal-vendor-halium-algiz.spec .
 cp /path/to/vendor.img.gz vendor.img.gz
 echo "2429822bd894a7e4d742bc06afec7f7b8c3e1dc9a8462ba4ff022cedaed60e0b  vendor.img.gz" | sha256sum -c
 osc ci -m "VollaOS 16 (20261124) vendor image, version 16.0.0"
-# droid-hal-halium-algiz: upload the 6.6 kernel-adaptation RPM, until the kernel builds on OBS
-osc meta prj nemo:testing:hw:volla:halium-algiz:5.2 -F $T/nemo:testing:hw:volla:halium-algiz:5.2/_meta
-for p in $(osc ls nemo:devel:hw:volla:halium-algiz); do
-  osc copypac nemo:devel:hw:volla:halium-algiz $p nemo:testing:hw:volla:halium-algiz:5.2
+cd ~/obs
+
+# 5b. device testing snapshot, after step 4 and once 5a builds
+TP=nemo:testing:hw:volla:halium-algiz:5.2
+osc meta prj $TP -F $T/$TP/_meta
+osc rdelete $TP droid-hal-halium-algiz -m "kernel-adaptation-halium-algiz is built on OBS now"
+for p in $(osc ls $P); do
+  osc copypac $P $p $TP     # also adds kernel-adaptation-halium-algiz and ofono-binder-plugin-ext-mtk
 done
+osc ls $TP    # droid-config, droid-hal-vendor, droid-hal-version, kernel-adaptation, ofono-binder-plugin-ext-mtk
 ```
+
+`osc copypac` copies every source file of a package, so `_constraints` (kernel and vendor) and the
+uploaded `vendor.img.gz` come along. The snapshot has no `_config`, the same as today.
+
+If the OBS kernel has not booted by then, keep droid-hal-halium-algiz instead. Skip the kernel
+package and the two `rdelete` lines, and swap the RPM in droid-hal-halium-algiz: `osc rm` the 4.19
+one, then `osc add` an offline-built `kernel-adaptation-halium-algiz-6.6.138-*.aarch64.rpm`.
+Never keep both, because both publish `kernel-adaptation-halium-algiz`.
 
 The kernel: `kernel-adaptation-halium-algiz/_service` builds GKI android15-6.6 and the mt6877
 device modules from github.com/Azkali/kernel-adaptation-halium-algiz, branch `halium-16.0`. It
@@ -208,8 +250,7 @@ HelloVolla/kernel-adaptation-simplified, drop the top commit of the algiz branch
 - Built offline in the SailfishOS 5.0.0.43 aarch64 target: 22 min on 10 native cores, 10 GB disk,
   15 GB peak memory, hence the `_constraints`. Under qemu it would take hours.
 - 443 of the 447 modules of the UBT build. `fpsgo`, `cpuqos_ext`, `eas_ext` and `mtk_em` need lld.
-- Not run on OBS and not booted yet. Until it is, keep uploading the RPM through
-  droid-hal-halium-algiz, as today.
+- Not run on OBS and not booted yet. Until it has booted, use the RPM upload fallback in step 5.
 
 ofono-binder-plugin-ext-mtk: the device project builds its own copy from
 github.com/Azkali/ofono-binder-plugin-ext-mtk, branch `sfos-halium-16.0`. That is the UBports `main`
@@ -311,7 +352,9 @@ A second spec like the vendor one would cover it, but only with modules built fo
    and no AIDL variant was found on mer-hybris.
 3. **Fingerprint.** Halium must re-enable biometryd in the halium-16.0 manifest (see "Fingerprint" above),
    and then the 16.0 rootfs spec can provide `droid-biometry-fp` again.
-4. **gbinder ApiLevel.** On the Halium 16 system, recheck the level in droid-config-halium-algiz.
-   UBT uses 36, and dc 4809047 set 34 for the Halium 14 servicemanager. In the same repo, the devel kickstart
-   still points at `nemo:devel:hw:halium:14` and the testing kickstart at `nemo:testing:hw:halium:14:@RELEASEMAJMIN@`.
-   Both need to move to :16 before step 5.
+4. **Kickstarts.** droid-config-halium-algiz `halium-16.0` on HelloVolla already has gbinder ApiLevel 36
+   (bdb267c), but both kickstarts there still use halium:13. Local commit d6806e5 (not pushed) moves the devel
+   kickstart to `nemo:/devel:/hw:/halium:/16`. The testing kickstart still needs
+   `nemo:/testing:/hw:/halium:/16:/@RELEASEMAJMIN@/sailfishos_@RELEASEMAJMIN@_@ARCH@/`. Both must be on `devel` before step 5.
+5. **dc for the OBS kernel.** Load `clk-disable-unused` and `mtk-pm-domain-disable-unused` from the rootfs,
+   and drop `fpsgo`, `cpuqos_ext` and `eas_ext` from `modules-load.d` (see "dlkm partitions").
