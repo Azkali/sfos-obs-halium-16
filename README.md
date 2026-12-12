@@ -25,6 +25,7 @@ nemo:devel:hw:volla:halium-algiz/         LAST STEP ONLY, see step 5
   droid-config-halium-algiz/_service      branch devel (the same file OBS has today)
   kernel-adaptation-halium-algiz/         _service + _constraints, GKI 6.6 with device modules
   droid-hal-vendor-halium-algiz/          spec Version 16.0.0, vendor.img.gz still to be made
+  ofono-binder-plugin-ext-mtk/_service    Azkali fork, branch sfos-halium-16.0 (VoLTE fixes, see below)
 nemo:testing:hw:volla:halium-algiz:5.2/
   _meta                                   path nemo:testing:hw:halium:13:5.2 -> :16:5.2
 validate.sh                               offline checks: xmllint, rpmspec, git ls-remote
@@ -203,6 +204,13 @@ HelloVolla/kernel-adaptation-simplified, drop the top commit of the algiz branch
 - 443 of the 447 modules of the UBT build. `fpsgo`, `cpuqos_ext`, `eas_ext` and `mtk_em` need lld.
 - Not run on OBS and not booted yet. Until it is, keep uploading the RPM through
   droid-hal-halium-algiz, as today.
+
+ofono-binder-plugin-ext-mtk: the device project builds its own copy from
+github.com/Azkali/ofono-binder-plugin-ext-mtk, branch `sfos-halium-16.0`. That is the UBports `main`
+plus the fixes VoLTE needs on the algiz Android 16 RIL (setWifiEnabled flags, and the IMS call
+answer/hangup once verified). The branch name keeps the tar_git version
+(`1.0.0+sfos.halium.16.0.<date>.<sha>`) above the common package (`1.0.0+main...`), so zypper
+keeps ours when both repos are enabled. Drop the package once UBports `main` has the same fixes.
 
 ## What was verified
 

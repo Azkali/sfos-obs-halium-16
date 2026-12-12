@@ -1,0 +1,10 @@
+<services>
+<service name="tar_git">
+  <param name="url">https://github.com/Azkali/ofono-binder-plugin-ext-mtk.git</param>
+  <param name="branch">sfos-halium-16.0</param>
+  <param name="revision"></param>
+  <param name="token"/>
+  <param name="debian">N</param>
+  <param name="dumb">N</param>
+</service>
+</services>
