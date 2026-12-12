@@ -325,8 +325,7 @@ A second spec like the vendor one would cover it, but only with modules built fo
 ## What was verified
 
 - `validate.sh` checks every `_meta`/`_service`/`_constraints` with `xmllint` and every spec with `rpmspec -P`,
-  and resolves every `_service` with `git ls-remote`. `Azkali/android-headers` and the algiz
-  kernel placeholder only resolve once those are pushed.
+  and resolves every `_service` with `git ls-remote`. All of them pass as of 2026-12-12.
 - libhybris option A: `rpmbuild -bp` on the host and in `coderus/sailfishos-platform-sdk:5.0.0.43`
   applies the 4 patches with fuzz 0. The tree matches f371dc2 file for file (782 files). This is
   the code that runs on the phone.
