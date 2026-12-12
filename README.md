@@ -238,6 +238,49 @@ The image is the byte range of the `vendor_a` LP extents in the unsparsed super,
 a fresh `unzip` + `simg2img` of the zip (`obs-upload/tools/lpcheck.py`). The dlkm images are next
 to it in `obs-upload/optional-dlkm/`, but no spec uses them (see "dlkm partitions").
 
+### dlkm partitions: not packaged
+
+VollaOS 16 has `vendor_dlkm` (178 modules), `system_dlkm` (78 GKI modules) and `odm_dlkm` (only
+`build.prop`). Test image v2 puts the stock ones in super next to `system_b`, and dc links
+`/vendor_dlkm` etc. to `/android/...` so `mount-android.sh` mounts them. The vendor `init.insmod.sh`
+then runs `modprobe -a -d <dir>` on each `modules.load`. With the OBS kernel they are not needed, and
+packaging them would not help:
+
+- The OBS kernel RPM ships 443 modules. Every entry of the stock `vendor_dlkm` `modules.load` (164) is
+  among them except `fpsgo`, `cpuqos_ext`, `eas_ext`, `mtk_em`. Every `system_dlkm` entry (78) is too,
+  except `tls`, which neither the UBT nor the OBS build has (`CONFIG_TLS` is off).
+- The stock modules do not load into the OBS kernel. They are built for `6.6.89-android15-8`. The
+  `module_layout` CRC differs from the OBS `Module.symvers`, so the kernel refuses all of them, and
+  `clk-disable-unused` has 9 more CRC mismatches. On top of that, stock `fpsgo.ko` has kCFI checks
+  and the OBS kernel has no kCFI (clang 15, no lld).
+- Without dlkm partitions nothing fails at boot. `mount-android.sh` skips a partition that is in
+  neither super nor `/var/lib/lxc/android/<label>.img`, and `init.insmod.sh` skips a directory without
+  `modules.load`, then still sets `vendor.all.modules.ready`. A release-style super (5.2.0.22: only
+  `system_a`, filling the `sailfish` group) has no dlkm partitions, and `flash.sh` writes all of super.
+
+If some partition is needed after all, `mount-android.sh` already mounts `/var/lib/lxc/android/vendor_dlkm.img`.
+A second spec like the vendor one would cover it, but only with modules built for the same kernel.
+
+**A first OBS-built image** would contain: kernel-adaptation-halium-algiz 6.6.138-4k-halium-algiz
+(boot, init_boot and vendor_boot images, plus 443 modules in `/lib/modules`), droid-hal-vendor-img 16.0.0
+(VollaOS 16 vendor), halium-android-rootfs (Halium 16 GSI 160), libhybris with ELF TLS, droid-config-halium-algiz
+`devel` (once halium-16.0 is merged), and the ext-mtk fork. Super has only `system_a`.
+
+**What could break** (none of it is tested; the phone has only run the UBT kernel):
+- The kernel has not booted yet. Compared to UBT it has no LTO, kCFI, BTF, compat vDSO or RELR.
+  Keep the UBT/stock boot images around for rollback.
+- `clk-disable-unused` and `mtk-pm-domain-disable-unused` are blacklisted in dc `modprobe.d/algiz.conf`
+  so that the container loads them last from vendor_dlkm. Without vendor_dlkm, nothing loads them, and
+  unused clocks and power domains stay on (battery, heat, maybe the clkchk suspend abort). dc needs a
+  unit that runs `modprobe clk-disable-unused mtk-pm-domain-disable-unused` (an explicit modprobe ignores
+  the blacklist) after `vendor.all.modules.ready`.
+- dc `modules-load.d/algiz.conf` lists `fpsgo`, `cpuqos_ext` and `eas_ext`, which the OBS kernel lacks,
+  so `systemd-modules-load.service` fails. Drop them from the list, or build them (lld on OBS, or
+  decompressed MediaTek blobs plus an LTO guard). Without them there is no FPSGO frame pacing and no
+  MediaTek EAS/CPU QoS extensions. That is a performance issue, not a boot issue. The vendor
+  `insmod /vendor/lib/modules/fpsgo.ko` in init.mt6877.rc just fails.
+- `/lib/modules/<ver>/build` is a dangling link to the build directory. It is harmless.
+
 ## What was verified
 
 - `validate.sh` checks every `_meta`/`_service`/`_constraints` with `xmllint` and every spec with `rpmspec -P`,
