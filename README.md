@@ -344,7 +344,26 @@ A second spec like the vendor one would cover it, but only with modules built fo
   `droid-hal-vendor-img-halium-algiz-16.0.0-0.noarch.rpm` (231 MB, zstd). Its
   `/var/lib/lxc/android/vendor.img` has the vendor_a sha256.
 
-## Still open
+## Open items for piggz
+
+1. **ofono-binder-plugin >= 1.1.29 in nemo:devel:hw:halium:16.** 1.1.28 answers calls on the AIDL
+   IRadioVoice with the HIDL request code 39 (`RADIO_REQ_ACCEPT_CALL`). On AIDL, 39 is
+   `switchWaitingOrHoldingAndActive`, so the RIL sends `AT+CHLD=2` and an incoming VoLTE call is never
+   answered. mer-hybris/ofono-binder-plugin aeb396b ("Separate plugin logic from binder API specifics")
+   fixes it. 1.1.29 is the first tag that has it.
+   - `nemo:devel:hw:halium:16/ofono-binder-plugin/_service` is the :14 file: branch `master`, empty
+     `revision`. tar_git builds the branch tip, which is tag 1.1.44 (89e78ff) today. :14 already builds
+     1.1.44 (service run 2026-12-08), and the step 2 `copypac` from :14 brings it along. No revision
+     bump and no tree change are needed.
+   - To refresh later: `osc service remoterun nemo:devel:hw:halium:16 ofono-binder-plugin`.
+   - Check after step 2: `osc api "/source/nemo:devel:hw:halium:16/ofono-binder-plugin?expand=1" | grep tar.bz2`
+     must name 1.1.29 or later.
+   - To pin exactly 1.1.29 instead, set `<param name="revision">1.1.29</param>` in that `_service`
+     (the tag resolves, and `validate.sh` checks tags) and run the service.
+   - Step 4 copies it into `nemo:testing:hw:halium:16:5.2`, which overrides the 1.1.28 in the 5.2
+     adaptation-common repo. Rebuild ofono-binder-plugin-ext-mtk after it, against the new
+     `libofonobinderpluginext`. OBS does that by itself when both are in the same project chain.
+   - Today the phone runs 1.1.28 from 5.2.0.22 adaptation-common, because :13 does not build ofono-binder-plugin.
 
 1. **Vendor image upload.** vendor.img.gz is made and the spec builds (see "droid-hal-vendor-halium-algiz").
    It still has to be handed to piggz and committed in step 5.
